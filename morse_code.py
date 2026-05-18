@@ -1,31 +1,20 @@
-"""Fully functioning program that translate Text to morse code text and sound"""
+import asyncio
 import pygame
-import time
-import threading
-
-from bidict import bidict
 
 pygame.init()
 
-code = \
-    bidict({"A": ".-", "B": "-...", "C": "-.-.", "D": "-..", "E": ".", "F": "..-.", "G": "--.", "H": "....", "I": "..",
-            "J": ".---", "K": "-.-", "L": ".-..", "M": "--", "N": "-.", "O": "---", "P": ".--.", "Q": "--.-",
-            "R": ".-.", "S": "...", "T": "-", "U": "..-", "V": "...-", "W": ".--", "X": "-..-", "Y": "-.--",
-            "Z": "--..", "1": ".----", "2": "..---", "3": "...--", "4": "....-", "5": "......", "6": "-....",
-            "7": "--...", "8": "---..", "9": "----.", "0": "-----", " ": "/"
-            })
-
-morse_code_as_key = code.inverse
+code = {"A": ".-", "B": "-...", "C": "-.-.", "D": "-..", "E": ".", "F": "..-.", "G": "--.", "H": "....", "I": "..","J": ".---", "K": "-.-", "L": ".-..", "M": "--", "N": "-.", "O": "---", "P": ".--.", "Q": "--.-","R": ".-.", "S": "...", "T": "-", "U": "..-", "V": "...-", "W": ".--", "X": "-..-", "Y": "-.--","Z": "--..", "1": ".----", "2": "..---", "3": "...--", "4": "....-", "5": "......", "6": "-....","7": "--...", "8": "---..", "9": "----.", "0": "-----", " ": "/"}
+#morse_code_as_key = code.inverse
 
 pygame.mixer.init()
 try:
-    pygame.mixer.music.load("500hz.mp3")
+    # PYGBAG RULE: Audio must be .ogg format!
+    pygame.mixer.music.load("500hz.ogg")
 except pygame.error:
     print("Warning! the Audio isn't working")
 
 speed_base = 0.5
 
-# Window size set up
 WIDTH, HEIGHT = 600, 400
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption("Morse Code Translator")
@@ -33,60 +22,51 @@ pygame.display.set_caption("Morse Code Translator")
 font = pygame.font.Font(None, 48)
 small_font = pygame.font.Font(None, 32)
 
-# Color codes tuple in RGB
 Black = (0, 0, 0)
-Red = (255, 0, 0)
 Blue = (0, 0, 255)
-Green = (0, 255, 0)
 White = (255, 255, 255)
-Orange = (255, 153, 51)
 
 
-def play_long_sound():
-    """play sound of 500hz for speed_base time"""
+# --- ASYNC AUDIO FUNCTIONS ---
+# We use 'await asyncio.sleep()' instead of 'time.sleep()' for the web
+async def play_long_sound():
     pygame.mixer.music.play()
-    time.sleep(speed_base)
+    await asyncio.sleep(speed_base)
     pygame.mixer.music.stop()
-    time.sleep(speed_base)
+    await asyncio.sleep(speed_base)
 
 
-def play_short_sound():
-    """play sound of 500hz for speed_base / 3 time"""
+async def play_short_sound():
     pygame.mixer.music.play()
-    time.sleep(speed_base / 3)
+    await asyncio.sleep(speed_base / 3)
     pygame.mixer.music.stop()
-    time.sleep(speed_base)
+    await asyncio.sleep(speed_base)
 
 
-def play_morse_sequence(text):
-    """Takes in text and play the morse code sound"""
+async def play_morse_sequence(text):
     for char in text.upper():
         if char in code:
             for symbol in code[char]:
                 if symbol == "-":
-                    play_long_sound()
+                    await play_long_sound()
                 elif symbol == ".":
-                    play_short_sound()
+                    await play_short_sound()
                 elif symbol == "/":
-                    time.sleep(speed_base * 3)
-            time.sleep(speed_base * 3)
+                    await asyncio.sleep(speed_base * 3)
+            await asyncio.sleep(speed_base * 3)
 
 
-# Main Game Loop
-
-def main():
-    """Main program: opens a window ask user for text to translate to
-    morse code and sound"""
+# --- MAIN ASYNC LOOP ---
+async def main():
     running = True
     user_text = ""
     morse_output = ""
-
     clock = pygame.time.Clock()
+
     while running:
         screen.fill(White)
 
         for event in pygame.event.get():
-            # If the user clicks the 'X' on the window
             if event.type == pygame.QUIT:
                 running = False
 
@@ -97,13 +77,8 @@ def main():
                         if char in code:
                             morse_output += code[char] + " "
 
-                    # Force the screen to draw the dots and dashes
-                    output_surface = small_font.render(morse_output, True, Blue)
-                    screen.blit(output_surface, (50, 200))
-                    pygame.display.flip()
-
-                    # Play the Sound
-                    threading.Thread(target=play_morse_sequence, args=(user_text,), daemon=True).start()
+                    # Launch the audio as an async background task (No threading required!)
+                    asyncio.create_task(play_morse_sequence(user_text))
                     user_text = ""
 
                 elif event.key == pygame.K_BACKSPACE:
@@ -118,17 +93,17 @@ def main():
         text_surface = font.render(user_text, True, Black)
         screen.blit(text_surface, (50, 100))
 
-        # Draw the Morse code translation result
         output_surface = small_font.render(morse_output, True, Blue)
         screen.blit(output_surface, (50, 200))
 
-        # 4. Update the actual display
         pygame.display.flip()
 
         clock.tick(60)
+        await asyncio.sleep(0)  # PYGBAG RULE: Gives the web browser a moment to breathe
 
-    pygame.quit()  # Safely close the window when the loop ends
+    pygame.quit()
 
 
+# PYGBAG RULE: Launch the main function using asyncio
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
